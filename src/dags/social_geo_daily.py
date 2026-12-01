@@ -29,7 +29,7 @@ def submit(script, extra_args="", extra_env=None):
         'submit="${SPARK_HOME:+$SPARK_HOME/bin/}spark-submit"\n'
         'args=(--base "$DL7_BASE" --area "$DL7_AREA" --as-of "$DL7_AS_OF")\n'
         + extra_args + '\n'
-        + 'exec "$submit" --master yarn --deploy-mode client --conf spark.sql.shuffle.partitions=32 '
+        + 'exec "$submit" --master yarn --deploy-mode cluster --conf spark.sql.shuffle.partitions=32 '
         + '--py-files {0}/lake.py {0}/{1}.py "${{args[@]}}"'.format(SCRIPTS, script)
     )
     return BashOperator(

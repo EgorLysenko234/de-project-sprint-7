@@ -101,8 +101,10 @@ export DL7_START DL7_AS_OF
 
 В терминале Jupyter запустите блок целиком. Сначала появляется общая история с координатами, затем каждый скрипт читает её и пишет собственную витрину. Параметр `--py-files` передаёт общий модуль Spark. [Запуск приложений Spark](https://spark.apache.org/docs/3.5.6/submitting-applications.html)
 
+Режим `--deploy-mode cluster` запускает драйвер на узле YARN. В учебной сети исполнители YARN могут не разрешать имя контейнера Jupyter или Airflow, поэтому расчёт запускается внутри кластера.
+
 ```bash
-common=(--master yarn --deploy-mode client --conf spark.sql.shuffle.partitions=32
+common=(--master yarn --deploy-mode cluster --conf spark.sql.shuffle.partitions=32
         --py-files "$SCRIPTS/lake.py")
 snapshot=(--base "$DL7_BASE" --area sandbox --as-of "$DL7_AS_OF")
 
