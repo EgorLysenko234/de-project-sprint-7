@@ -119,6 +119,28 @@ def label_timeline(events):
     )
 
 
+def read_source(spark, path, as_of, history_start):
+    reader = spark.read.option("mergeSchema", "true")
+    if not history_start:
+        return reader.parquet(path)
+
+    # Spark discovers files before it can apply a DataFrame partition filter.
+    # Limit discovery to the requested days when the source has date directories.
+    jvm = spark.sparkContext._jvm
+    source = jvm.org.apache.hadoop.fs.Path(path)
+    fs = source.getFileSystem(spark.sparkContext._jsc.hadoopConfiguration())
+    partitions = {entry.getPath().getName(): entry.getPath().toString()
+                  for entry in fs.listStatus(source)
+                  if entry.isDirectory() and entry.getPath().getName().startswith("date=")}
+    if not partitions:
+        return reader.parquet(path)
+    low, high = "date=" + history_start.isoformat(), "date=" + as_of.isoformat()
+    selected = [partitions[name] for name in sorted(partitions) if low <= name <= high]
+    if not selected:
+        raise ValueError("No date partitions in the selected sandbox interval")
+    return reader.option("basePath", path).parquet(*selected)
+
+
 def main():
     parser = arguments("Prepare the geocoded event history")
     parser.add_argument("--events", default=DEFAULT_EVENTS)
@@ -132,7 +154,7 @@ def main():
     spark = session("prepare_events")
     try:
         cities = read_cities(spark, args.geo or snapshot.geo)
-        raw = spark.read.option("mergeSchema", "true").parquet(args.events)
+        raw = read_source(spark, args.events, args.as_of, args.history_start)
         events = normalize(raw, args.as_of, args.history_start)
         if not events.take(1):
             raise ValueError("No supported events with a user and a UTC timestamp in the selected "
